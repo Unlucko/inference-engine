@@ -1,6 +1,6 @@
 mod activations;
 use crate::activations::{Activation, LeakyReLU, ReLU, SiLU, Sigmoid, TanH, TeLU};
-use rand::{Rng, RngExt};
+use rand::RngExt;
 
 #[derive(Debug)]
 pub struct Layer<A: Activation> {
@@ -10,10 +10,14 @@ pub struct Layer<A: Activation> {
 }
 
 impl<A: Activation> Layer<A> {
-    fn new(dim: u32, activation: A) -> Self {
+    fn new(n_neurons: usize, activation: A) -> Self {
         let mut rng = rand::rng();
-        let weights: Vec<f64> = (0..dim).map(|_| rng.random_range(-1.0..1.0)).collect();
-        let biases: Vec<f64> = (0..dim).map(|_| rng.random_range(-1.0..1.0)).collect();
+        let weights: Vec<f64> = (0..n_neurons)
+            .map(|_| rng.random_range(-1.0..1.0))
+            .collect();
+        let biases: Vec<f64> = (0..n_neurons)
+            .map(|_| rng.random_range(-1.0..1.0))
+            .collect();
 
         Layer {
             weights,
@@ -39,11 +43,19 @@ pub struct Network<A: Activation> {
 }
 
 impl<A: Activation> Network<A> {
-    fn new() {}
+    fn new(n_layers: usize, layers: Vec<Layer<A>>) -> Self {
+        Network { layers }
+    }
 
     fn compile() {}
 
-    fn run() {}
+    fn train() {}
+
+    fn run(&self, input_x: Vec<f64>) -> Vec<f64> {
+        self.layers
+            .iter()
+            .fold(input_x, |acc, layer| layer.forward_pass(acc))
+    }
 }
 
 fn main() {
