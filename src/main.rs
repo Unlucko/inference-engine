@@ -1,68 +1,90 @@
-mod activations;
-use crate::activations::{Activation, LeakyReLU, ReLU, SiLU, Sigmoid, TanH, TeLU};
-use rand::RngExt;
+use std::f64;
 
-#[derive(Debug)]
-pub struct Layer<A: Activation> {
-    weights: Vec<f64>,
-    biases: Vec<f64>,
-    activation: A,
+pub trait Loss {
+    fn calc_loss(&self, real_value: Vec<f64>, estimated_value: Vec<f64>) -> f64;
 }
 
-impl<A: Activation> Layer<A> {
-    fn new(n_neurons: usize, activation: A) -> Self {
-        let mut rng = rand::rng();
-        let weights: Vec<f64> = (0..n_neurons)
-            .map(|_| rng.random_range(-1.0..1.0))
-            .collect();
-        let biases: Vec<f64> = (0..n_neurons)
-            .map(|_| rng.random_range(-1.0..1.0))
-            .collect();
+pub struct MSE {}
 
-        Layer {
-            weights,
-            biases,
-            activation,
-        }
+impl Loss for MSE {
+    fn calc_loss(&self, real_value: Vec<f64>, estimated_value: Vec<f64>) -> f64 {
+        let res: f64 = (1.0 / real_value.len() as f64)
+            * real_value
+                .iter()
+                .zip(estimated_value.iter())
+                .map(|(x, y)| (x - y).powi(2))
+                .sum::<f64>();
+        res
     }
+}
 
-    fn forward_pass(&self, input_x: Vec<f64>) -> Vec<f64> {
-        let weighted_values: Vec<f64> = input_x
+pub struct MAE {}
+
+impl Loss for MAE {
+    fn calc_loss(&self, real_value: Vec<f64>, estimated_value: Vec<f64>) -> f64 {
+        let res = (1.0 / real_value.len() as f64)
+            * real_value
+                .iter()
+                .zip(estimated_value.iter())
+                .map(|(x, y)| (x - y).abs())
+                .sum::<f64>();
+        res
+    }
+}
+
+pub struct Huber {
+    delta: f64,
+}
+
+impl Loss for Huber {
+    fn calc_loss(&self, real_value: Vec<f64>, estimated_value: Vec<f64>) -> f64 {
+        let res = real_value
             .iter()
-            .zip(self.weights.iter())
-            .zip(self.biases.iter())
-            .map(|((x, y), z)| (x * y) + z)
-            .collect();
-
-        self.activation.forward_pass(weighted_values)
+            .zip(estimated_value.iter())
+            .map(|(x, y)| {
+                if (x - y).abs() <= self.delta {
+                    (1.0 / 2.0) * (x - y).powi(2)
+                } else {
+                    self.delta * ((x - y).abs() - (1.0 / 2.0) * self.delta)
+                }
+            })
+            .sum();
+        res
     }
 }
 
-pub struct Network<A: Activation> {
-    layers: Vec<Layer<A>>,
+pub struct RMSE {}
+
+impl Loss for RMSE {
+    fn calc_loss(&self, real_value: Vec<f64>, estimated_value: Vec<f64>) -> f64 {
+        let res: f64 = (1.0 / real_value.len() as f64)
+            * real_value
+                .iter()
+                .zip(estimated_value.iter())
+                .map(|(x, y)| (x - y).powi(2))
+                .sum::<f64>()
+                .powi(1 / 2);
+        res
+    }
 }
 
-impl<A: Activation> Network<A> {
-    fn new(n_layers: usize, layers: Vec<Layer<A>>) -> Self {
-        Network { layers }
-    }
+pub struct CategoricalCrossEntropy {}
 
-    fn compile() {}
-
-    fn train() {}
-
-    fn run(&self, input_x: Vec<f64>) -> Vec<f64> {
-        self.layers
+impl Loss for CategoricalCrossEntropy {
+    fn calc_loss(&self, real_value: Vec<f64>, estimated_value: Vec<f64>) -> f64 {
+        let res = real_value
             .iter()
-            .fold(input_x, |acc, layer| layer.forward_pass(acc))
+            .zip(estimated_value.iter())
+            .map(|(x, y)| x * y.ln())
+            .sum::<f64>();
+        -res
     }
 }
 
 fn main() {
-    let mut rng = rand::rng();
-    let values: Vec<f64> = (0..8).map(|_| rng.random_range(-1.0..1.0)).collect();
-
-    let layer = Layer::new(8, ReLU {});
-    let res = layer.forward_pass(values);
-    println!("{res:?}")
+    let a = vec![1.0, 0.0, 0.0];
+    let b = vec![0.7, 0.1, 0.2];
+    let loss = CategoricalCrossEntropy {};
+    let res = loss.calc_loss(a, b);
+    println!("{:?}", res)
 }
